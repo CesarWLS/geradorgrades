@@ -303,13 +303,14 @@ Retorne APENAS um objeto JSON válido com a seguinte estrutura:
     raise ultimo_erro
 
 def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, corpo_clinico_dict):
-    """Preenche o st.session_state da Aba 1 com os dados traduzidos pela IA."""
+    """Preenche o st.session_state ANTES da criação dos widgets na tela."""
     st.session_state["paciente"] = resultado_json.get("paciente", "").strip()
     st.session_state["carteirinha"] = resultado_json.get("carteirinha", "").strip()
     st.session_state["cpf"] = resultado_json.get("cpf", "").strip()
     st.session_state["nascimento"] = resultado_json.get("nascimento", "").strip()
     st.session_state["unidade_selecionada"] = unidade_selecionada
     st.session_state.pop("docx_pronto", None)
+    st.session_state.pop("editor_grade", None)
 
     for k in list(st.session_state.keys()):
         if k.startswith("prof_sel_") or k.startswith("prof_manual_"):
@@ -490,8 +491,23 @@ def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade,
     return buffer
 
 # ==========================================
-# INICIALIZAÇÃO DO ESTADO (SESSION STATE)
+# INTERFACE STREAMLIT & INICIALIZAÇÃO SEGURA
 # ==========================================
+st.set_page_config(page_title="Padronizador de Grades", layout="wide")
+
+corpo_clinico_dict = carregar_corpo_clinico()
+unidades_disponiveis = carregar_unidades(corpo_clinico_dict)
+
+# Aplica tradução pendente ANTES de instanciar qualquer widget na tela
+if "dados_pendentes_traducao" in st.session_state:
+    pendente = st.session_state.pop("dados_pendentes_traducao")
+    aplicar_resultado_traducao_no_estado(
+        pendente["resultado"],
+        pendente["unidade"],
+        corpo_clinico_dict
+    )
+    st.session_state["aviso_traducao_sucesso"] = True
+
 if "paciente" not in st.session_state:
     st.session_state["paciente"] = ""
 if "carteirinha" not in st.session_state:
@@ -502,18 +518,13 @@ if "nascimento" not in st.session_state:
     st.session_state["nascimento"] = ""
 if "df_grade" not in st.session_state:
     st.session_state["df_grade"] = criar_df_grade_vazia()
-
-# ==========================================
-# INTERFACE STREAMLIT
-# ==========================================
-st.set_page_config(page_title="Padronizador de Grades", layout="wide")
-st.title("Padronizador e Criador de Grades de Faturamento")
-
-corpo_clinico_dict = carregar_corpo_clinico()
-unidades_disponiveis = carregar_unidades(corpo_clinico_dict)
-
 if "unidade_selecionada" not in st.session_state:
     st.session_state["unidade_selecionada"] = unidades_disponiveis[0]
+
+st.title("Padronizador e Criador de Grades de Faturamento")
+
+if st.session_state.pop("aviso_traducao_sucesso", False):
+    st.success("✅ Grade traduzida com sucesso! Os dados já foram carregados na aba **'📝 Criar / Editar Grade (Padrão)'** para você revisar e baixar.")
 
 aba_criar, aba_converter = st.tabs([
     "📝 Criar / Editar Grade (Padrão)",
@@ -527,12 +538,8 @@ with aba_criar:
     col_limpar, _ = st.columns([2, 8])
     with col_limpar:
         if st.button("🗑️ Limpar Formulário", use_container_width=True):
-            st.session_state["paciente"] = ""
-            st.session_state["carteirinha"] = ""
-            st.session_state["cpf"] = ""
-            st.session_state["nascimento"] = ""
-            st.session_state["df_grade"] = criar_df_grade_vazia()
-            st.session_state.pop("docx_pronto", None)
+            for k in ["paciente", "carteirinha", "cpf", "nascimento", "df_grade", "docx_pronto", "editor_grade"]:
+                st.session_state.pop(k, None)
             for k in list(st.session_state.keys()):
                 if k.startswith("prof_sel_") or k.startswith("prof_manual_"):
                     st.session_state.pop(k, None)
@@ -715,8 +722,11 @@ with aba_converter:
                         corpo_clinico_unidade=corpo_unidade
                     )
 
-                    aplicar_resultado_traducao_no_estado(resultado, unidade_conversao, corpo_clinico_dict)
-                    st.success("✅ Grade traduzida com sucesso! Clique na aba **'📝 Criar / Editar Grade (Padrão)'** à esquerda para conferir os dados e baixar o arquivo.")
+                    st.session_state["dados_pendentes_traducao"] = {
+                        "resultado": resultado,
+                        "unidade": unidade_conversao
+                    }
+                    st.rerun()
 
                 except Exception as e:
                     st.error(f"Erro ao traduzir a grade: {e}")
