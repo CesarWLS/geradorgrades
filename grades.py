@@ -7,6 +7,9 @@ from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from copy import deepcopy
+import openpyxl
+from google import genai
+from google.genai import types
 import io
 import json
 import os
@@ -82,13 +85,11 @@ def definir_bordas_tabela(table, cor="000000", tamanho="4"):
     tblPr.append(borders)
 
 def escrever_celula_preservando_estilo(cell, texto, is_header=False):
-    """Escreve o texto na célula mantendo a formatação do MODELO_GRADE.docx."""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     if not cell.paragraphs:
         p = cell.add_paragraph()
     else:
         p = cell.paragraphs[0]
-        # Remove parágrafos extras se houver
         for p_extra in cell.paragraphs[1:]:
             p_extra._element.getparent().remove(p_extra._element)
 
@@ -97,7 +98,6 @@ def escrever_celula_preservando_estilo(cell, texto, is_header=False):
     p.paragraph_format.space_after = Pt(2)
     p.paragraph_format.line_spacing = 1.15
 
-    # Limpa runs antigos e insere novo run padronizado
     for r in p.runs:
         r._element.getparent().remove(r._element)
 
@@ -146,13 +146,11 @@ def criar_df_grade_vazia():
     return pd.DataFrame(dados)
 
 def limpar_especialidade_base(texto):
-    """Remove observações entre parênteses (ex: 'Fisioterapia (Psicologia)' -> 'Fisioterapia')"""
     if not texto or not isinstance(texto, str):
         return ""
     return re.sub(r'\(.*?\)', '', texto).strip()
 
 def extrair_especialidades_da_grade(df_grade):
-    """Retorna a lista ordenada de especialidades únicas preenchidas na grade."""
     especialidades = set()
     for dia in DIAS_SEMANA:
         if dia in df_grade.columns:
@@ -162,34 +160,200 @@ def extrair_especialidades_da_grade(df_grade):
                     especialidades.add(espec)
     return sorted(list(especialidades))
 
-def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, especialidade):
+def buscar_dados_unidade_corpo_clinico(corpo_clinico_dict, unidade_selecionada):
     if not corpo_clinico_dict:
-        return []
-
+        return {}
     dados_unidade = corpo_clinico_dict.get(unidade_selecionada)
     if not dados_unidade:
         for chave_unidade, valor in corpo_clinico_dict.items():
             if chave_unidade.lower() in unidade_selecionada.lower() or unidade_selecionada.lower() in chave_unidade.lower():
                 dados_unidade = valor
                 break
+    return dados_unidade or {}
 
-    if not dados_unidade:
-        return []
-
+def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, especialidade):
+    dados_unidade = buscar_dados_unidade_corpo_clinico(corpo_clinico_dict, unidade_selecionada)
     return dados_unidade.get(especialidade, [])
 
+# ==========================================
+# EXTRATORES E MOTOR IA (GEMINI) - ABA 2
+# ==========================================
+def extrair_conteudo_arquivo(uploaded_file):
+    """Lê texto e tabelas de arquivos .docx ou .xlsx para enviar ao tradutor."""
+    nome = uploaded_file.name.lower()
+    if nome.endswith(".docx"):
+        doc = docx.Document(uploaded_file)
+        linhas = []
+        for p in doc.paragraphs:
+            if p.text.strip():
+                linhas.append(p.text.strip())
+        for idx, table in enumerate(doc.tables):
+            linhas.append(f"\n--- TABELA {idx + 1} ---")
+            for row in table.rows:
+                vals = [c.text.strip().replace("\n", " ") for c in row.cells]
+                linhas.append(" | ".join(vals))
+        return "\n".join(linhas)
+
+    elif nome.endswith(".xlsx"):
+        wb = openpyxl.load_workbook(uploaded_file, data_only=True)
+        linhas = []
+        for sheet_name in wb.sheetnames:
+            ws = wb[sheet_name]
+            linhas.append(f"\n--- ABA: {sheet_name} ---")
+            for row in ws.iter_rows(values_only=True):
+                vals = [str(v).strip() if v is not None else "" for v in row]
+                if any(vals):
+                    linhas.append(" | ".join(vals))
+        return "\n".join(linhas)
+
+    return ""
+
+def traduzir_grade_com_gemini(api_key, conteudo_texto, arquivo_pdf_bytes, unidade_alvo, corpo_clinico_unidade):
+    """Chama a API do Gemini para estruturar qualquer formato de grade no JSON padrão."""
+    client = genai.Client(api_key=api_key)
+
+    prompt_sistema = f"""
+Você é um assistente especialista em padronização de grades de terapia de uma clínica multidisciplinar.
+Sua tarefa é ler o documento/texto fornecido e extrair os dados estruturados no formato JSON exato especificado.
+
+REGRAS DE EXTRAÇÃO E PADRONIZAÇÃO:
+1. **Paciente, Carteirinha, CPF, Nascimento:** Extraia se estiverem presentes. Se não constar algum campo, retorne string vazia "".
+2. **Especialidades Permitidas:** Use EXCLUSIVAMENTE um destes nomes exatos para as especialidades na grade e nos profissionais:
+   - "Fisioterapia" (ex: FISIO, Fisioterapia)
+   - "Fonoaudiologia" (ex: FONO, Fonoaudiologia)
+   - "Terapia Ocupacional" (ex: TO, T.O., Terapia Ocupacional)
+   - "Psicomotricidade" (ex: PSICO MOT, Psicomotricidade)
+   - "Musicoterapia" (ex: MUS, MUSICA, Musicoterapia)
+   - "Nutrição" (ex: NUTRI, Nutrição)
+   - "Psicologia ABA" (ex: ABA, Psicologia ABA)
+   - "Psicopedagogia" (ex: PSICOPED, Psicopedagogia)
+   - "Psicologia" (ex: PSI, Psicologia)
+3. **Padronização de Horários:** Converta todos os horários para o formato `"HH:00 às HH:50"` (ex: `"13H"` -> `"13:00 às 13:50"`, `"8H ÁS 9H"` -> `"08:00 às 08:50"`, `"11H A 12H"` -> `"11:00 às 11:50"`).
+4. **Expansão de Blocos / Intervalos:**
+   - Se o texto disser `"DIÁRIO 13H AS 17H"`, isso significa de Segunda a Sexta, nos horários `"13:00 às 13:50"`, `"14:00 às 14:50"`, `"15:00 às 15:50"` e `"16:00 às 16:50"` (4 sessões de 1h cada, encerrando às 17h).
+   - Se disser `"TERÇAS E QUARTAS 17H"`, preencha Terça e Quarta no horário `"17:00 às 17:50"`.
+   - Se houver blocos de resumo/laudo no final (ex: "LAUDO", "ABA 20H SEMANAIS", "FONO 2X", "remover 1to..."), IGNORE-OS na montagem da grade, usando apenas os horários agendados.
+5. **Cruzamento com Corpo Clínico (Unidade {unidade_alvo}):**
+   Abaixo está a lista oficial de profissionais da unidade {unidade_alvo}:
+   {json.dumps(corpo_clinico_unidade, ensure_ascii=False)}
+
+   Quando o texto mencionar apenas o primeiro nome ou nome parcial de um terapeuta (ex: "VICTOR", "CARLA", "Tatiana Pereira", "Calorayne"), localize o profissional correspondente na lista oficial acima daquela especialidade e retorne a string EXATA da lista (com nome completo e conselho). Se não encontrar correspondência na lista, retorne o nome como aparece no documento.
+
+Retorne APENAS um objeto JSON válido com a seguinte estrutura:
+{{
+  "paciente": "NOME DO PACIENTE",
+  "carteirinha": "",
+  "cpf": "",
+  "nascimento": "",
+  "grade": [
+    {{
+      "Horário": "08:00 às 08:50",
+      "Segunda": "",
+      "Terça": "",
+      "Quarta": "",
+      "Quinta": "",
+      "Sexta": ""
+    }}
+  ],
+  "profissionais": {{
+    "Fonoaudiologia": "Nome Completo - CRFª 00000"
+  }}
+}}
+"""
+
+    contents = [prompt_sistema]
+    if arquivo_pdf_bytes:
+        contents.append(
+            types.Part.from_bytes(data=arquivo_pdf_bytes, mime_type="application/pdf")
+        )
+    if conteudo_texto:
+        contents.append(f"CONTEÚDO DO DOCUMENTO:\n{conteudo_texto}")
+
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=contents,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.1
+        )
+    )
+
+    return json.loads(response.text)
+
+def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, corpo_clinico_dict):
+    """Preenche o st.session_state da Aba 1 com os dados traduzidos pela IA."""
+    st.session_state["paciente"] = resultado_json.get("paciente", "").strip()
+    st.session_state["carteirinha"] = resultado_json.get("carteirinha", "").strip()
+    st.session_state["cpf"] = resultado_json.get("cpf", "").strip()
+    st.session_state["nascimento"] = resultado_json.get("nascimento", "").strip()
+    st.session_state["unidade_selecionada"] = unidade_selecionada
+    st.session_state.pop("docx_pronto", None)
+
+    # Limpa seleções antigas de profissionais
+    for k in list(st.session_state.keys()):
+        if k.startswith("prof_sel_") or k.startswith("prof_manual_"):
+            st.session_state.pop(k, None)
+
+    # Monta a tabela mesclando com HORARIOS_PADRAO
+    mapa_horarios = {h: {d: "" for d in DIAS_SEMANA} for h in HORARIOS_PADRAO}
+    for linha in resultado_json.get("grade", []):
+        h = linha.get("Horário", "").strip()
+        if not h:
+            continue
+        if h not in mapa_horarios:
+            mapa_horarios[h] = {d: "" for d in DIAS_SEMANA}
+        for dia in DIAS_SEMANA:
+            val = linha.get(dia, "").strip()
+            if val:
+                mapa_horarios[h][dia] = val
+
+    # Ordena os horários cronologicamente
+    def chave_ordem_horario(h_str):
+        m = re.search(r'(\d{1,2}):(\d{2})', h_str)
+        return (int(m.group(1)), int(m.group(2))) if m else (99, 99)
+
+    linhas_df = []
+    for h in sorted(mapa_horarios.keys(), key=chave_ordem_horario):
+        row_dict = {"Horário": h}
+        row_dict.update(mapa_horarios[h])
+        linhas_df.append(row_dict)
+
+    st.session_state["df_grade"] = pd.DataFrame(linhas_df)
+
+    # Pré-seleciona os profissionais nos widgets da Aba 1
+    profs_extraidos = resultado_json.get("profissionais", {})
+    for espec, nome_prof in profs_extraidos.items():
+        if not nome_prof or not nome_prof.strip():
+            continue
+        lista_oficial = buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, espec)
+        chave_select = f"prof_sel_{unidade_selecionada}_{espec}"
+        chave_manual = f"prof_manual_{espec}"
+
+        if nome_prof in lista_oficial:
+            st.session_state[chave_select] = nome_prof
+        else:
+            # Tenta match parcial caso a IA tenha trazido quase idêntico
+            match_encontrado = None
+            for item_oficial in lista_oficial:
+                if nome_prof.lower() in item_oficial.lower() or item_oficial.lower() in nome_prof.lower():
+                    match_encontrado = item_oficial
+                    break
+            if match_encontrado:
+                st.session_state[chave_select] = match_encontrado
+            else:
+                st.session_state[chave_select] = "Outro (Digitar manualmente)"
+                st.session_state[chave_manual] = nome_prof.strip()
+
+# ==========================================
+# GERADOR DO DOCX FINAL (PADRÃO CLÍNICA)
+# ==========================================
 def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade, mapa_profissionais):
-    """
-    Utiliza o MODELO_GRADE.docx como base visual para manter 100% da formatação da tabela,
-    inserindo o cabeçalho acima dela e os profissionais abaixo.
-    """
     linhas_validas = []
     for _, row in df_grade.iterrows():
         horario = str(row.get("Horário", "")).strip()
         if horario:
             linhas_validas.append(row)
 
-    # Monta a lista de linhas do cabeçalho
     itens_cabecalho = [
         ("Paciente", paciente),
         ("Carteirinha", carteirinha),
@@ -203,27 +367,23 @@ def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade,
     if os.path.exists(MODELO_GRADE_NOME):
         doc = docx.Document(MODELO_GRADE_NOME)
 
-        # Limpa parágrafos vazios existentes antes da tabela para evitar espaços em branco no topo
         for p in list(doc.paragraphs):
             if not p.text.strip():
                 p._element.getparent().remove(p._element)
 
         tabela = doc.tables[0]
 
-        # 1. Insere o cabeçalho imediatamente ACIMA da tabela do modelo
         for rotulo, valor in itens_cabecalho:
             p_novo = doc.add_paragraph()
             formatar_paragrafo_cabecalho(p_novo, rotulo, valor)
             tabela._tbl.addprevious(p_novo._p)
 
-        # Pequeno espaço visual entre o cabeçalho e a tabela
         p_espaco_topo = doc.add_paragraph()
         p_espaco_topo.paragraph_format.space_before = Pt(0)
         p_espaco_topo.paragraph_format.space_after = Pt(4)
         tabela._tbl.addprevious(p_espaco_topo._p)
 
-        # 2. Ajusta a quantidade de linhas da tabela do modelo conforme os horários preenchidos
-        qtd_linhas_dados_modelo = len(tabela.rows) - 1  # Desconta o cabeçalho
+        qtd_linhas_dados_modelo = len(tabela.rows) - 1
         qtd_necessaria = len(linhas_validas)
 
         if qtd_necessaria > qtd_linhas_dados_modelo:
@@ -236,7 +396,6 @@ def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade,
                 tr_remover = tabela.rows[-1]._tr
                 tabela._tbl.remove(tr_remover)
 
-        # Preenche as células preservando toda a estrutura XML do MODELO_GRADE.docx
         for idx_linha, row_data in enumerate(linhas_validas):
             row_cells = tabela.rows[idx_linha + 1].cells
             escrever_celula_preservando_estilo(row_cells[0], str(row_data.get("Horário", "")).strip())
@@ -246,7 +405,6 @@ def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade,
                 escrever_celula_preservando_estilo(row_cells[idx_dia], texto_celula)
 
     else:
-        # Plano B caso MODELO_GRADE.docx não esteja presente na pasta
         doc = docx.Document()
         for section in doc.sections:
             section.top_margin = Cm(2.54)
@@ -285,7 +443,6 @@ def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade,
                 nova_linha.cells[idx_dia].width = larguras[idx_dia]
                 escrever_celula_preservando_estilo(nova_linha.cells[idx_dia], texto_celula)
 
-    # 3. Bloco de Profissionais logo abaixo da tabela
     p_espaco_rodape = doc.add_paragraph()
     p_espaco_rodape.paragraph_format.space_before = Pt(6)
     p_espaco_rodape.paragraph_format.space_after = Pt(2)
@@ -338,11 +495,17 @@ st.title("Padronizador e Criador de Grades de Faturamento")
 corpo_clinico_dict = carregar_corpo_clinico()
 unidades_disponiveis = carregar_unidades(corpo_clinico_dict)
 
+if "unidade_selecionada" not in st.session_state:
+    st.session_state["unidade_selecionada"] = unidades_disponiveis[0]
+
 aba_criar, aba_converter = st.tabs([
     "📝 Criar / Editar Grade (Padrão)",
-    "🔄 Tradutor de Grades (Em breve)"
+    "🔄 Tradutor Inteligente de Grades"
 ])
 
+# ==========================================
+# ABA 1: CRIAR / EDITAR GRADE PADRÃO
+# ==========================================
 with aba_criar:
     col_limpar, _ = st.columns([2, 8])
     with col_limpar:
@@ -366,7 +529,7 @@ with aba_criar:
     c3, c4, c5 = st.columns([2, 2, 2])
     cpf = c3.text_input("CPF (opcional)", key="cpf", placeholder="Ex: 000.000.000-00")
     nascimento = c4.text_input("Data de Nascimento (opcional)", key="nascimento", placeholder="Ex: 15/05/2018")
-    unidade = c5.selectbox("Unidade *", options=unidades_disponiveis, index=0)
+    unidade = c5.selectbox("Unidade *", options=unidades_disponiveis, key="unidade_selecionada")
 
     st.divider()
     st.subheader("2. Grade de Horários Semanais")
@@ -431,7 +594,6 @@ with aba_criar:
 
     st.divider()
 
-    # Validação e Geração do DOCX
     if st.button("Gerar Grade Padronizada (.docx)", type="primary"):
         if not paciente.strip():
             st.error("⚠️ Por favor, preencha o **Nome do Paciente** antes de gerar o arquivo.")
@@ -468,5 +630,76 @@ with aba_criar:
             type="primary"
         )
 
+# ==========================================
+# ABA 2: TRADUTOR INTELIGENTE DE GRADES
+# ==========================================
 with aba_converter:
-    st.info("Aqui vamos plugar o leitor para converter os arquivos fora do padrão direto para a aba ao lado.")
+    st.subheader("Converter Grade Fora do Padrão")
+    st.caption("Envie um arquivo (.docx, .xlsx, .pdf) ou cole o texto da grade abaixo. O sistema vai interpretar os horários, cruzar os terapeutas com o corpo clínico e preencher a Aba 1 automaticamente para você revisar.")
+
+    api_key_secret = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
+    if not api_key_secret:
+        api_key_usuario = st.text_input(
+            "Chave da API do Gemini (Google AI Studio):",
+            type="password",
+            help="Configure GEMINI_API_KEY nos Secrets do Streamlit Cloud para não precisar digitar aqui."
+        )
+    else:
+        api_key_usuario = api_key_secret
+
+    col_u_conv, _ = st.columns([2, 4])
+    unidade_conversao = col_u_conv.selectbox(
+        "Unidade do Paciente (para localizar os terapeutas):",
+        options=unidades_disponiveis,
+        index=unidades_disponiveis.index(st.session_state["unidade_selecionada"]) if st.session_state["unidade_selecionada"] in unidades_disponiveis else 0,
+        key="unidade_conversao"
+    )
+
+    col_up, col_txt = st.columns(2)
+    with col_up:
+        arquivo_baguncado = st.file_uploader(
+            "Opção A: Envie o arquivo da grade (.docx, .xlsx ou .pdf)",
+            type=["docx", "xlsx", "pdf"]
+        )
+    with col_txt:
+        texto_colado = st.text_area(
+            "Opção B: Ou cole o texto da grade (ex: mensagem do WhatsApp)",
+            height=150,
+            placeholder="Cole aqui o texto com horários, terapias e nomes dos profissionais..."
+        )
+
+    if st.button("✨ Traduzir e Carregar na Aba de Edição", type="primary"):
+        if not api_key_usuario:
+            st.error("⚠️ Chave da API do Gemini não encontrada. Configure `GEMINI_API_KEY` nos Secrets ou insira acima.")
+        elif not arquivo_baguncado and not texto_colado.strip():
+            st.error("⚠️ Envie um arquivo ou cole um texto antes de traduzir.")
+        else:
+            with st.spinner("Lendo grade, interpretando horários e cruzando profissionais..."):
+                try:
+                    texto_extraido = ""
+                    pdf_bytes = None
+
+                    if arquivo_baguncado:
+                        if arquivo_baguncado.name.lower().endswith(".pdf"):
+                            pdf_bytes = arquivo_baguncado.getvalue()
+                        else:
+                            texto_extraido = extrair_conteudo_arquivo(arquivo_baguncado)
+
+                    if texto_colado.strip():
+                        texto_extraido += f"\n\nTEXTO COLADO PELO USUÁRIO:\n{texto_colado.strip()}"
+
+                    corpo_unidade = buscar_dados_unidade_corpo_clinico(corpo_clinico_dict, unidade_conversao)
+
+                    resultado = traduzir_grade_com_gemini(
+                        api_key=api_key_usuario,
+                        conteudo_texto=texto_extraido,
+                        arquivo_pdf_bytes=pdf_bytes,
+                        unidade_alvo=unidade_conversao,
+                        corpo_clinico_unidade=corpo_unidade
+                    )
+
+                    aplicar_resultado_traducao_no_estado(resultado, unidade_conversao, corpo_clinico_dict)
+                    st.success("✅ Grade traduzida com sucesso! Clique na aba **'📝 Criar / Editar Grade (Padrão)'** à esquerda para conferir os dados e baixar o arquivo.")
+
+                except Exception as e:
+                    st.error(f"Erro ao traduzir a grade: {e}")
