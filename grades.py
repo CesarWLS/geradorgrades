@@ -369,7 +369,11 @@ def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade,
     linhas_validas = []
     for _, row in df_grade.iterrows():
         horario = str(row.get("Horário", "")).strip()
-        if horario:
+        tem_sessao = any(
+            pd.notna(row.get(dia)) and str(row.get(dia)).strip() != ""
+            for dia in DIAS_SEMANA
+        )
+        if horario and tem_sessao:
             linhas_validas.append(row)
 
     itens_cabecalho = [
