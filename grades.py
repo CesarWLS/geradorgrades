@@ -1,7 +1,11 @@
 import streamlit as st
 import pandas as pd
 import docx
-from docx.shared import Pt
+from docx.shared import Pt, Cm
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import qn, nsdecls
 import io
 import json
 import os
@@ -55,7 +59,44 @@ HORARIOS_PADRAO = [
 DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"]
 
 # ==========================================
-# FUNÇÕES AUXILIARES
+# FUNÇÕES AUXILIARES DE ESTILO XML (DOCX)
+# ==========================================
+def definir_cor_fundo_celula(cell, hex_color):
+    shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{hex_color}"/>')
+    cell._tc.get_or_add_tcPr().append(shading)
+
+def definir_bordas_tabela(table, cor="000000", tamanho="4"):
+    tblPr = table._tbl.tblPr
+    borders = parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        f'<w:top w:val="single" w:sz="{tamanho}" w:space="0" w:color="{cor}"/>'
+        f'<w:bottom w:val="single" w:sz="{tamanho}" w:space="0" w:color="{cor}"/>'
+        f'<w:left w:val="single" w:sz="{tamanho}" w:space="0" w:color="{cor}"/>'
+        f'<w:right w:val="single" w:sz="{tamanho}" w:space="0" w:color="{cor}"/>'
+        f'<w:insideH w:val="single" w:sz="{tamanho}" w:space="0" w:color="{cor}"/>'
+        f'<w:insideV w:val="single" w:sz="{tamanho}" w:space="0" w:color="{cor}"/>'
+        f'</w:tblBorders>'
+    )
+    tblPr.append(borders)
+
+def formatar_celula_grade(cell, texto, is_header=False):
+    cell.text = ""
+    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(2)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.line_spacing = 1.15
+
+    run = p.add_run(texto)
+    run.font.name = "Arial"
+    run.font.size = Pt(11)
+    if is_header:
+        run.bold = True
+        definir_cor_fundo_celula(cell, "93C47D")
+
+# ==========================================
+# FUNÇÕES AUXILIARES DE DADOS
 # ==========================================
 def carregar_corpo_clinico():
     if os.path.exists(ARQUIVO_CORPO_CLINICO):
@@ -117,70 +158,103 @@ def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, espe
 
     return dados_unidade.get(especialidade, [])
 
+def adicionar_paragrafo_cabecalho(doc, rotulo, valor):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.line_spacing = 1.15
+    run = p.add_run(f"{rotulo}: {valor.strip()}")
+    run.bold = True
+    run.font.name = "Arial"
+    run.font.size = Pt(12)
+
 def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade, mapa_profissionais):
     """
-    Gera o arquivo .docx seguindo exatamente o contrato de leitura do Gerador de Listas de Presença.
+    Gera o arquivo .docx replicando o estilo visual do modelo da clínica
+    e seguindo o contrato de leitura do Gerador de Listas de Presença.
     """
     doc = docx.Document()
 
+    # Margens padrão (2,54 cm)
+    for section in doc.sections:
+        section.top_margin = Cm(2.54)
+        section.bottom_margin = Cm(2.54)
+        section.left_margin = Cm(2.54)
+        section.right_margin = Cm(2.54)
+
     style = doc.styles['Normal']
-    style.font.name = 'Calibri'
+    style.font.name = 'Arial'
     style.font.size = Pt(11)
 
-    # 1. Cabeçalho (O primeiro parágrafo DEVE conter o nome do paciente)
-    p_pac = doc.add_paragraph()
-    p_pac.add_run("Paciente: ").bold = True
-    p_pac.add_run(paciente.strip())
-
-    p_cart = doc.add_paragraph()
-    p_cart.add_run("Carteirinha: ").bold = True
-    p_cart.add_run(carteirinha.strip())
+    # 1. Cabeçalho em Negrito 12pt (mesmo estilo do modelo)
+    adicionar_paragrafo_cabecalho(doc, "Paciente", paciente)
+    adicionar_paragrafo_cabecalho(doc, "Carteirinha", carteirinha)
 
     if cpf.strip():
-        p_cpf = doc.add_paragraph()
-        p_cpf.add_run("CPF: ").bold = True
-        p_cpf.add_run(cpf.strip())
+        adicionar_paragrafo_cabecalho(doc, "CPF", cpf)
 
     if nascimento.strip():
-        p_nasc = doc.add_paragraph()
-        p_nasc.add_run("Nascimento: ").bold = True
-        p_nasc.add_run(nascimento.strip())
+        adicionar_paragrafo_cabecalho(doc, "Nascimento", nascimento)
 
-    p_unid = doc.add_paragraph()
-    p_unid.add_run("Unidade: ").bold = True
-    p_unid.add_run(unidade.strip())
+    adicionar_paragrafo_cabecalho(doc, "Unidade", unidade)
 
-    # 2. Tabela de Horários (6 colunas: Horário | Segunda | Terça | Quarta | Quinta | Sexta)
+    p_espaco = doc.add_paragraph()
+    p_espaco.paragraph_format.space_before = Pt(0)
+    p_espaco.paragraph_format.space_after = Pt(4)
+
+    # 2. Tabela de Horários com cabeçalho verde (#93C47D) e células centralizadas
     colunas = ["Horário"] + DIAS_SEMANA
+    larguras_colunas = [Cm(3.6), Cm(2.5), Cm(2.5), Cm(2.5), Cm(2.5), Cm(2.5)]
+
     tabela = doc.add_table(rows=1, cols=len(colunas))
-    tabela.style = 'Table Grid'
+    tabela.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tabela.autofit = False
+    definir_bordas_tabela(tabela)
 
     hdr_cells = tabela.rows[0].cells
     for idx, col_nome in enumerate(colunas):
-        hdr_cells[idx].text = col_nome
-        for run in hdr_cells[idx].paragraphs[0].runs:
-            run.bold = True
+        hdr_cells[idx].width = larguras_colunas[idx]
+        formatar_celula_grade(hdr_cells[idx], col_nome, is_header=True)
 
     for _, row in df_grade.iterrows():
         horario = str(row.get("Horário", "")).strip()
         if not horario:
             continue
-        row_cells = tabela.add_row().cells
-        row_cells[0].text = horario
+        nova_linha = tabela.add_row()
+        nova_linha.height = Cm(0.75)
+        row_cells = nova_linha.cells
+
+        row_cells[0].width = larguras_colunas[0]
+        formatar_celula_grade(row_cells[0], horario, is_header=False)
+
         for idx, dia in enumerate(DIAS_SEMANA, start=1):
             val = row.get(dia, "")
-            row_cells[idx].text = str(val).strip() if pd.notna(val) else ""
+            texto_celula = str(val).strip() if pd.notna(val) else ""
+            row_cells[idx].width = larguras_colunas[idx]
+            formatar_celula_grade(row_cells[idx], texto_celula, is_header=False)
 
-    doc.add_paragraph()  # Espaço visual
+    doc.add_paragraph()  # Espaço antes dos profissionais
 
-    # 3. Bloco de Profissionais (Palavra-chave 'PROFISSIONAIS' seguida de 'SIGLA Nome - Conselho')
+    # 3. Bloco de Profissionais
     p_prof_titulo = doc.add_paragraph()
-    p_prof_titulo.add_run("PROFISSIONAIS").bold = True
+    p_prof_titulo.paragraph_format.space_before = Pt(4)
+    p_prof_titulo.paragraph_format.space_after = Pt(2)
+    p_prof_titulo.paragraph_format.line_spacing = 1.15
+    run_titulo = p_prof_titulo.add_run("PROFISSIONAIS")
+    run_titulo.bold = True
+    run_titulo.font.name = "Arial"
+    run_titulo.font.size = Pt(11)
 
     for espec, nome_conselho in mapa_profissionais.items():
         if espec and nome_conselho.strip():
             sigla = SIGLAS_MAPA.get(espec, espec.upper())
-            doc.add_paragraph(f"{sigla} {nome_conselho.strip()}")
+            p_item = doc.add_paragraph()
+            p_item.paragraph_format.space_before = Pt(0)
+            p_item.paragraph_format.space_after = Pt(2)
+            p_item.paragraph_format.line_spacing = 1.15
+            run_item = p_item.add_run(f"{sigla} {nome_conselho.strip()}")
+            run_item.font.name = "Arial"
+            run_item.font.size = Pt(11)
 
     buffer = io.BytesIO()
     doc.save(buffer)
@@ -236,8 +310,8 @@ with aba_criar:
     carteirinha = c2.text_input("Número da Carteirinha *", key="carteirinha", placeholder="Ex: 05170972202300009")
 
     c3, c4, c5 = st.columns([2, 2, 2])
-    cpf = c3.text_input("CPF", key="cpf", placeholder="Ex: 000.000.000-00")
-    nascimento = c4.text_input("Data de Nascimento (Opcional)", key="nascimento", placeholder="Ex: 15/05/2018")
+    cpf = c3.text_input("CPF (opcional)", key="cpf", placeholder="Ex: 000.000.000-00")
+    nascimento = c4.text_input("Data de Nascimento (opcional)", key="nascimento", placeholder="Ex: 15/05/2018")
     unidade = c5.selectbox("Unidade *", options=unidades_disponiveis, index=0)
 
     st.divider()
