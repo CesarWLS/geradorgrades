@@ -407,4 +407,66 @@ with aba_criar:
 
             col_esp, col_sel = st.columns([2, 5])
             with col_esp:
-                st.markdown(f"**
+                st.markdown(f"**{espec}**")
+            with col_sel:
+                escolha = st.selectbox(
+                    f"Profissional de {espec}",
+                    options=opcoes_select,
+                    key=f"prof_sel_{unidade}_{espec}",
+                    label_visibility="collapsed"
+                )
+
+                if escolha == "Outro (Digitar manualmente)":
+                    nome_manual = st.text_input(
+                        f"Digite o nome e conselho ({espec})",
+                        placeholder="Ex: Nome Completo - CREFITO 000000-F",
+                        key=f"prof_manual_{espec}",
+                        label_visibility="collapsed"
+                    )
+                    mapa_profissionais_selecionados[espec] = nome_manual
+                elif escolha != "Selecione o profissional...":
+                    mapa_profissionais_selecionados[espec] = escolha
+                else:
+                    mapa_profissionais_selecionados[espec] = ""
+
+    st.divider()
+
+    # Validação e Geração do DOCX
+    if st.button("Gerar Grade Padronizada (.docx)", type="primary"):
+        if not paciente.strip():
+            st.error("⚠️ Por favor, preencha o **Nome do Paciente** antes de gerar o arquivo.")
+        elif not especialidades_na_grade:
+            st.error("⚠️ A grade está vazia. Selecione pelo menos um horário de atendimento na tabela.")
+        else:
+            faltando_prof = [e for e in especialidades_na_grade if not mapa_profissionais_selecionados.get(e, "").strip()]
+            if faltando_prof:
+                st.warning(f"Atenção: As seguintes especialidades estão sem profissional selecionado: **{', '.join(faltando_prof)}**. O arquivo será gerado mesmo assim.")
+
+            buffer_docx = gerar_docx_padrao(
+                paciente=paciente,
+                carteirinha=carteirinha,
+                cpf=cpf,
+                nascimento=nascimento,
+                unidade=unidade,
+                df_grade=df_grade_editado,
+                mapa_profissionais=mapa_profissionais_selecionados
+            )
+
+            nome_arquivo_limpo = re.sub(r'[\\/*?:_\|\[\]]', '', paciente).strip().upper()
+            st.session_state["docx_pronto"] = {
+                "data": buffer_docx.getvalue(),
+                "file_name": f"Grade de Faturamento {nome_arquivo_limpo}.docx"
+            }
+
+    if "docx_pronto" in st.session_state:
+        st.success("✅ Grade padronizada gerada com sucesso! Ela já está pronta para ser usada no Gerador de Listas de Presença.")
+        st.download_button(
+            label="⬇️ Baixar Grade Padronizada (.docx)",
+            data=st.session_state["docx_pronto"]["data"],
+            file_name=st.session_state["docx_pronto"]["file_name"],
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            type="primary"
+        )
+
+with aba_converter:
+    st.info("Aqui vamos plugar o leitor para converter os arquivos fora do padrão direto para a aba ao lado.")
