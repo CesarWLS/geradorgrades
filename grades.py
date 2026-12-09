@@ -691,7 +691,7 @@ with aba_converter:
         )
     with col_txt:
         texto_colado = st.text_area(
-            "Opção B: Ou cole o texto da grade (ex: "SEGUNDA TO 14H VICTOR" e etc)",
+            "Opção B: Ou cole o texto da grade (ex: 'SEGUNDA TO 14H VICTOR' e etc)",
             height=150,
             placeholder="Cole aqui o texto com horários, terapias e nomes dos profissionais..."
         )
