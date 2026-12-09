@@ -11,6 +11,7 @@ import re
 # CONFIGURAÇÕES E CONSTANTES
 # ==========================================
 ARQUIVO_UNIDADES = "unidades.json"
+ARQUIVO_CORPO_CLINICO = "corpo_clinico.json"
 
 ESPECIALIDADES_OPCOES = [
     "",
@@ -56,28 +57,31 @@ DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"]
 # ==========================================
 # FUNÇÕES AUXILIARES
 # ==========================================
-def carregar_unidades():
+def carregar_corpo_clinico():
+    if os.path.exists(ARQUIVO_CORPO_CLINICO):
+        try:
+            with open(ARQUIVO_CORPO_CLINICO, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception as e:
+            st.error(f"Erro ao ler '{ARQUIVO_CORPO_CLINICO}': {e}")
+    return {}
+
+def carregar_unidades(corpo_clinico_dict):
     if os.path.exists(ARQUIVO_UNIDADES):
         try:
             with open(ARQUIVO_UNIDADES, 'r', encoding='utf-8') as f:
                 return list(json.load(f).keys())
         except Exception:
             pass
-    return ["Bangu", "Campo Grande", "Barra da Tijuca", "Outra"]
+    if corpo_clinico_dict:
+        return list(corpo_clinico_dict.keys())
+    return ["Barra", "Bangu", "Campo Grande", "Caxias", "Recreio", "Santa Cruz"]
 
 def criar_df_grade_vazia():
     dados = {"Horário": HORARIOS_PADRAO}
     for dia in DIAS_SEMANA:
         dados[dia] = [""] * len(HORARIOS_PADRAO)
     return pd.DataFrame(dados)
-
-def criar_df_profissionais_vazio():
-    return pd.DataFrame([
-        {"Especialidade": "Fisioterapia", "Nome e Conselho": ""},
-        {"Especialidade": "Fonoaudiologia", "Nome e Conselho": ""},
-        {"Especialidade": "Terapia Ocupacional", "Nome e Conselho": ""},
-        {"Especialidade": "Psicomotricidade", "Nome e Conselho": ""}
-    ])
 
 def limpar_especialidade_base(texto):
     """Remove observações entre parênteses (ex: 'Fisioterapia (Psicologia)' -> 'Fisioterapia')"""
@@ -86,7 +90,7 @@ def limpar_especialidade_base(texto):
     return re.sub(r'\(.*?\)', '', texto).strip()
 
 def extrair_especialidades_da_grade(df_grade):
-    """Retorna o conjunto de especialidades únicas preenchidas na grade."""
+    """Retorna a lista ordenada de especialidades únicas preenchidas na grade."""
     especialidades = set()
     for dia in DIAS_SEMANA:
         if dia in df_grade.columns:
@@ -94,9 +98,27 @@ def extrair_especialidades_da_grade(df_grade):
                 espec = limpar_especialidade_base(str(val))
                 if espec:
                     especialidades.add(espec)
-    return especialidades
+    return sorted(list(especialidades))
 
-def gerar_docx_padrao(paciente, carteirinha, unidade, turno, df_grade, df_profissionais):
+def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, especialidade):
+    """Busca a lista de profissionais da unidade e especialidade com correspondência flexível no nome da unidade."""
+    if not corpo_clinico_dict:
+        return []
+
+    dados_unidade = corpo_clinico_dict.get(unidade_selecionada)
+    if not dados_unidade:
+        # Tenta correspondência parcial (ex: "Barra da Tijuca" -> "Barra")
+        for chave_unidade, valor in corpo_clinico_dict.items():
+            if chave_unidade.lower() in unidade_selecionada.lower() or unidade_selecionada.lower() in chave_unidade.lower():
+                dados_unidade = valor
+                break
+
+    if not dados_unidade:
+        return []
+
+    return dados_unidade.get(especialidade, [])
+
+def gerar_docx_padrao(paciente, carteirinha, unidade, turno, df_grade, mapa_profissionais):
     """
     Gera o arquivo .docx seguindo exatamente o contrato de leitura do Gerador de Listas de Presença.
     """
@@ -151,12 +173,10 @@ def gerar_docx_padrao(paciente, carteirinha, unidade, turno, df_grade, df_profis
     p_prof_titulo = doc.add_paragraph()
     p_prof_titulo.add_run("PROFISSIONAIS").bold = True
 
-    for _, row in df_profissionais.iterrows():
-        espec = str(row.get("Especialidade", "")).strip()
-        nome_conselho = str(row.get("Nome e Conselho", "")).strip()
-        if espec and nome_conselho:
+    for espec, nome_conselho in mapa_profissionais.items():
+        if espec and nome_conselho.strip():
             sigla = SIGLAS_MAPA.get(espec, espec.upper())
-            doc.add_paragraph(f"{sigla} {nome_conselho}")
+            doc.add_paragraph(f"{sigla} {nome_conselho.strip()}")
 
     buffer = io.BytesIO()
     doc.save(buffer)
@@ -174,14 +194,15 @@ if "turno" not in st.session_state:
     st.session_state["turno"] = "Tarde"
 if "df_grade" not in st.session_state:
     st.session_state["df_grade"] = criar_df_grade_vazia()
-if "df_profissionais" not in st.session_state:
-    st.session_state["df_profissionais"] = criar_df_profissionais_vazio()
 
 # ==========================================
 # INTERFACE STREAMLIT
 # ==========================================
 st.set_page_config(page_title="Padronizador de Grades", layout="wide")
 st.title("Padronizador e Criador de Grades de Faturamento")
+
+corpo_clinico_dict = carregar_corpo_clinico()
+unidades_disponiveis = carregar_unidades(corpo_clinico_dict)
 
 aba_criar, aba_converter = st.tabs([
     "📝 Criar / Editar Grade (Padrão)",
@@ -196,16 +217,17 @@ with aba_criar:
             st.session_state["carteirinha"] = ""
             st.session_state["turno"] = "Tarde"
             st.session_state["df_grade"] = criar_df_grade_vazia()
-            st.session_state["df_profissionais"] = criar_df_profissionais_vazio()
             st.session_state.pop("docx_pronto", None)
+            # Limpa seleções de profissionais
+            for k in list(st.session_state.keys()):
+                if k.startswith("prof_sel_") or k.startswith("prof_manual_"):
+                    st.session_state.pop(k, None)
             st.rerun()
 
     st.subheader("1. Dados do Paciente")
     c1, c2, c3, c4 = st.columns([4, 3, 2, 2])
     paciente = c1.text_input("Nome Completo do Paciente *", key="paciente", placeholder="Ex: Valentina Coutinho de Lima Franco")
     carteirinha = c2.text_input("Número da Carteirinha *", key="carteirinha", placeholder="Ex: 05170972202300009")
-    
-    unidades_disponiveis = carregar_unidades()
     unidade = c3.selectbox("Unidade *", options=unidades_disponiveis, index=0)
     turno = c4.selectbox("Turno", options=["Manhã", "Tarde", "Integral", "Noite"], key="turno")
 
@@ -234,50 +256,54 @@ with aba_criar:
 
     st.divider()
     st.subheader("3. Profissionais Responsáveis")
-    st.caption("Cadastre os terapeutas que atendem as especialidades marcadas acima (incluindo o conselho profissional).")
 
-    config_colunas_prof = {
-        "Especialidade": st.column_config.SelectboxColumn(
-            "Especialidade",
-            options=[e for e in ESPECIALIDADES_OPCOES if e],
-            width="medium",
-            required=True
-        ),
-        "Nome e Conselho": st.column_config.TextColumn(
-            "Nome Completo e Conselho",
-            width="large",
-            help="Ex: Carina da Silva Moreira - CRFª 15056"
-        )
-    }
+    especialidades_na_grade = extrair_especialidades_da_grade(df_grade_editado)
+    mapa_profissionais_selecionados = {}
 
-    df_prof_editado = st.data_editor(
-        st.session_state["df_profissionais"],
-        column_config=config_colunas_prof,
-        num_rows="dynamic",
-        use_container_width=True,
-        hide_index=True,
-        key="editor_profissionais"
-    )
+    if not especialidades_na_grade:
+        st.info("👆 Selecione pelo menos uma especialidade na grade acima para escolher os profissionais correspondentes.")
+    else:
+        st.caption(f"Exibindo terapeutas cadastrados na unidade **{unidade}** para as especialidades marcadas na grade:")
+        for espec in especialidades_na_grade:
+            lista_profs = buscar_profissionais_filtrados(corpo_clinico_dict, unidade, espec)
+            opcoes_select = ["Selecione o profissional..."] + lista_profs + ["Outro (Digitar manualmente)"]
+
+            col_esp, col_sel = st.columns([2, 5])
+            with col_esp:
+                st.markdown(f"**{espec}**")
+            with col_sel:
+                escolha = st.selectbox(
+                    f"Profissional de {espec}",
+                    options=opcoes_select,
+                    key=f"prof_sel_{unidade}_{espec}",
+                    label_visibility="collapsed"
+                )
+
+                if escolha == "Outro (Digitar manualmente)":
+                    nome_manual = st.text_input(
+                        f"Digite o nome e conselho ({espec})",
+                        placeholder="Ex: Nome Completo - CREFITO 000000-F",
+                        key=f"prof_manual_{espec}",
+                        label_visibility="collapsed"
+                    )
+                    mapa_profissionais_selecionados[espec] = nome_manual
+                elif escolha != "Selecione o profissional...":
+                    mapa_profissionais_selecionados[espec] = escolha
+                else:
+                    mapa_profissionais_selecionados[espec] = ""
 
     st.divider()
 
     # Validação e Geração do DOCX
     if st.button("Gerar Grade Padronizada (.docx)", type="primary"):
-        especialidades_na_grade = extrair_especialidades_da_grade(df_grade_editado)
-
         if not paciente.strip():
             st.error("⚠️ Por favor, preencha o **Nome do Paciente** antes de gerar o arquivo.")
         elif not especialidades_na_grade:
             st.error("⚠️ A grade está vazia. Selecione pelo menos um horário de atendimento na tabela.")
         else:
-            profs_cadastrados = set()
-            for _, r in df_prof_editado.iterrows():
-                if str(r.get("Nome e Conselho", "")).strip():
-                    profs_cadastrados.add(str(r.get("Especialidade", "")).strip())
-
-            faltando_prof = [e for e in especialidades_na_grade if e not in profs_cadastrados]
+            faltando_prof = [e for e in especialidades_na_grade if not mapa_profissionais_selecionados.get(e, "").strip()]
             if faltando_prof:
-                st.warning(f"Atenção: As seguintes especialidades estão na grade mas estão sem profissional cadastrado: **{', '.join(faltando_prof)}**. O arquivo será gerado mesmo assim.")
+                st.warning(f"Atenção: As seguintes especialidades estão sem profissional selecionado: **{', '.join(faltando_prof)}**. O arquivo será gerado mesmo assim.")
 
             buffer_docx = gerar_docx_padrao(
                 paciente=paciente,
@@ -285,7 +311,7 @@ with aba_criar:
                 unidade=unidade,
                 turno=turno,
                 df_grade=df_grade_editado,
-                df_profissionais=df_prof_editado
+                mapa_profissionais=mapa_profissionais_selecionados
             )
 
             nome_arquivo_limpo = re.sub(r'[\\/*?:_\|\[\]]', '', paciente).strip().upper()
