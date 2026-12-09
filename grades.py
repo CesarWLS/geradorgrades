@@ -4,8 +4,9 @@ import docx
 from docx.shared import Pt, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
-from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import qn, nsdecls
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
+from copy import deepcopy
 import io
 import json
 import os
@@ -16,6 +17,7 @@ import re
 # ==========================================
 ARQUIVO_UNIDADES = "unidades.json"
 ARQUIVO_CORPO_CLINICO = "corpo_clinico.json"
+MODELO_GRADE_NOME = "MODELO_GRADE.docx"
 
 ESPECIALIDADES_OPCOES = [
     "",
@@ -59,7 +61,7 @@ HORARIOS_PADRAO = [
 DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"]
 
 # ==========================================
-# FUNÇÕES AUXILIARES DE ESTILO XML (DOCX)
+# FUNÇÕES AUXILIARES DE ESTILO E XML (DOCX)
 # ==========================================
 def definir_cor_fundo_celula(cell, hex_color):
     shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{hex_color}"/>')
@@ -79,21 +81,40 @@ def definir_bordas_tabela(table, cor="000000", tamanho="4"):
     )
     tblPr.append(borders)
 
-def formatar_celula_grade(cell, texto, is_header=False):
-    cell.text = ""
+def escrever_celula_preservando_estilo(cell, texto, is_header=False):
+    """Escreve o texto na célula mantendo a formatação do MODELO_GRADE.docx."""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-    p = cell.paragraphs[0]
+    if not cell.paragraphs:
+        p = cell.add_paragraph()
+    else:
+        p = cell.paragraphs[0]
+        # Remove parágrafos extras se houver
+        for p_extra in cell.paragraphs[1:]:
+            p_extra._element.getparent().remove(p_extra._element)
+
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(2)
     p.paragraph_format.space_after = Pt(2)
     p.paragraph_format.line_spacing = 1.15
+
+    # Limpa runs antigos e insere novo run padronizado
+    for r in p.runs:
+        r._element.getparent().remove(r._element)
 
     run = p.add_run(texto)
     run.font.name = "Arial"
     run.font.size = Pt(11)
     if is_header:
         run.bold = True
-        definir_cor_fundo_celula(cell, "93C47D")
+
+def formatar_paragrafo_cabecalho(p, rotulo, valor):
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.line_spacing = 1.15
+    run = p.add_run(f"{rotulo}: {valor.strip()}")
+    run.bold = True
+    run.font.name = "Arial"
+    run.font.size = Pt(12)
 
 # ==========================================
 # FUNÇÕES AUXILIARES DE DADOS
@@ -142,7 +163,6 @@ def extrair_especialidades_da_grade(df_grade):
     return sorted(list(especialidades))
 
 def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, especialidade):
-    """Busca a lista de profissionais da unidade e especialidade com correspondência flexível no nome da unidade."""
     if not corpo_clinico_dict:
         return []
 
@@ -158,86 +178,120 @@ def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, espe
 
     return dados_unidade.get(especialidade, [])
 
-def adicionar_paragrafo_cabecalho(doc, rotulo, valor):
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(2)
-    p.paragraph_format.line_spacing = 1.15
-    run = p.add_run(f"{rotulo}: {valor.strip()}")
-    run.bold = True
-    run.font.name = "Arial"
-    run.font.size = Pt(12)
-
 def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade, mapa_profissionais):
     """
-    Gera o arquivo .docx replicando o estilo visual do modelo da clínica
-    e seguindo o contrato de leitura do Gerador de Listas de Presença.
+    Utiliza o MODELO_GRADE.docx como base visual para manter 100% da formatação da tabela,
+    inserindo o cabeçalho acima dela e os profissionais abaixo.
     """
-    doc = docx.Document()
-
-    # Margens padrão (2,54 cm)
-    for section in doc.sections:
-        section.top_margin = Cm(2.54)
-        section.bottom_margin = Cm(2.54)
-        section.left_margin = Cm(2.54)
-        section.right_margin = Cm(2.54)
-
-    style = doc.styles['Normal']
-    style.font.name = 'Arial'
-    style.font.size = Pt(11)
-
-    # 1. Cabeçalho em Negrito 12pt (mesmo estilo do modelo)
-    adicionar_paragrafo_cabecalho(doc, "Paciente", paciente)
-    adicionar_paragrafo_cabecalho(doc, "Carteirinha", carteirinha)
-
-    if cpf.strip():
-        adicionar_paragrafo_cabecalho(doc, "CPF", cpf)
-
-    if nascimento.strip():
-        adicionar_paragrafo_cabecalho(doc, "Nascimento", nascimento)
-
-    adicionar_paragrafo_cabecalho(doc, "Unidade", unidade)
-
-    p_espaco = doc.add_paragraph()
-    p_espaco.paragraph_format.space_before = Pt(0)
-    p_espaco.paragraph_format.space_after = Pt(4)
-
-    # 2. Tabela de Horários com cabeçalho verde (#93C47D) e células centralizadas
-    colunas = ["Horário"] + DIAS_SEMANA
-    larguras_colunas = [Cm(3.6), Cm(2.5), Cm(2.5), Cm(2.5), Cm(2.5), Cm(2.5)]
-
-    tabela = doc.add_table(rows=1, cols=len(colunas))
-    tabela.alignment = WD_TABLE_ALIGNMENT.CENTER
-    tabela.autofit = False
-    definir_bordas_tabela(tabela)
-
-    hdr_cells = tabela.rows[0].cells
-    for idx, col_nome in enumerate(colunas):
-        hdr_cells[idx].width = larguras_colunas[idx]
-        formatar_celula_grade(hdr_cells[idx], col_nome, is_header=True)
-
+    linhas_validas = []
     for _, row in df_grade.iterrows():
         horario = str(row.get("Horário", "")).strip()
-        if not horario:
-            continue
-        nova_linha = tabela.add_row()
-        nova_linha.height = Cm(0.75)
-        row_cells = nova_linha.cells
+        if horario:
+            linhas_validas.append(row)
 
-        row_cells[0].width = larguras_colunas[0]
-        formatar_celula_grade(row_cells[0], horario, is_header=False)
+    # Monta a lista de linhas do cabeçalho
+    itens_cabecalho = [
+        ("Paciente", paciente),
+        ("Carteirinha", carteirinha),
+    ]
+    if cpf.strip():
+        itens_cabecalho.append(("CPF", cpf))
+    if nascimento.strip():
+        itens_cabecalho.append(("Nascimento", nascimento))
+    itens_cabecalho.append(("Unidade", unidade))
 
-        for idx, dia in enumerate(DIAS_SEMANA, start=1):
-            val = row.get(dia, "")
-            texto_celula = str(val).strip() if pd.notna(val) else ""
-            row_cells[idx].width = larguras_colunas[idx]
-            formatar_celula_grade(row_cells[idx], texto_celula, is_header=False)
+    if os.path.exists(MODELO_GRADE_NOME):
+        doc = docx.Document(MODELO_GRADE_NOME)
 
-    doc.add_paragraph()  # Espaço antes dos profissionais
+        # Limpa parágrafos vazios existentes antes da tabela para evitar espaços em branco no topo
+        for p in list(doc.paragraphs):
+            if not p.text.strip():
+                p._element.getparent().remove(p._element)
 
-    # 3. Bloco de Profissionais
+        tabela = doc.tables[0]
+
+        # 1. Insere o cabeçalho imediatamente ACIMA da tabela do modelo
+        for rotulo, valor in itens_cabecalho:
+            p_novo = doc.add_paragraph()
+            formatar_paragrafo_cabecalho(p_novo, rotulo, valor)
+            tabela._tbl.addprevious(p_novo._p)
+
+        # Pequeno espaço visual entre o cabeçalho e a tabela
+        p_espaco_topo = doc.add_paragraph()
+        p_espaco_topo.paragraph_format.space_before = Pt(0)
+        p_espaco_topo.paragraph_format.space_after = Pt(4)
+        tabela._tbl.addprevious(p_espaco_topo._p)
+
+        # 2. Ajusta a quantidade de linhas da tabela do modelo conforme os horários preenchidos
+        qtd_linhas_dados_modelo = len(tabela.rows) - 1  # Desconta o cabeçalho
+        qtd_necessaria = len(linhas_validas)
+
+        if qtd_necessaria > qtd_linhas_dados_modelo:
+            linha_molde_tr = tabela.rows[-1]._tr
+            for _ in range(qtd_necessaria - qtd_linhas_dados_modelo):
+                nova_tr = deepcopy(linha_molde_tr)
+                tabela._tbl.append(nova_tr)
+        elif qtd_necessaria < qtd_linhas_dados_modelo:
+            for _ in range(qtd_linhas_dados_modelo - qtd_necessaria):
+                tr_remover = tabela.rows[-1]._tr
+                tabela._tbl.remove(tr_remover)
+
+        # Preenche as células preservando toda a estrutura XML do MODELO_GRADE.docx
+        for idx_linha, row_data in enumerate(linhas_validas):
+            row_cells = tabela.rows[idx_linha + 1].cells
+            escrever_celula_preservando_estilo(row_cells[0], str(row_data.get("Horário", "")).strip())
+            for idx_dia, dia in enumerate(DIAS_SEMANA, start=1):
+                val = row_data.get(dia, "")
+                texto_celula = str(val).strip() if pd.notna(val) else ""
+                escrever_celula_preservando_estilo(row_cells[idx_dia], texto_celula)
+
+    else:
+        # Plano B caso MODELO_GRADE.docx não esteja presente na pasta
+        doc = docx.Document()
+        for section in doc.sections:
+            section.top_margin = Cm(2.54)
+            section.bottom_margin = Cm(2.54)
+            section.left_margin = Cm(2.54)
+            section.right_margin = Cm(2.54)
+
+        for rotulo, valor in itens_cabecalho:
+            p_novo = doc.add_paragraph()
+            formatar_paragrafo_cabecalho(p_novo, rotulo, valor)
+
+        p_espaco = doc.add_paragraph()
+        p_espaco.paragraph_format.space_after = Pt(4)
+
+        colunas = ["Horário"] + DIAS_SEMANA
+        larguras = [Cm(3.02), Cm(3.52), Cm(3.62), Cm(3.62), Cm(3.62), Cm(3.81)]
+        tabela = doc.add_table(rows=1, cols=len(colunas))
+        tabela.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tabela.autofit = False
+        definir_bordas_tabela(tabela)
+
+        for idx, col_nome in enumerate(colunas):
+            cell = tabela.rows[0].cells[idx]
+            cell.width = larguras[idx]
+            definir_cor_fundo_celula(cell, "93C47D")
+            escrever_celula_preservando_estilo(cell, col_nome, is_header=True)
+
+        for row_data in linhas_validas:
+            nova_linha = tabela.add_row()
+            nova_linha.height = Cm(0.75)
+            nova_linha.cells[0].width = larguras[0]
+            escrever_celula_preservando_estilo(nova_linha.cells[0], str(row_data.get("Horário", "")).strip())
+            for idx_dia, dia in enumerate(DIAS_SEMANA, start=1):
+                val = row_data.get(dia, "")
+                texto_celula = str(val).strip() if pd.notna(val) else ""
+                nova_linha.cells[idx_dia].width = larguras[idx_dia]
+                escrever_celula_preservando_estilo(nova_linha.cells[idx_dia], texto_celula)
+
+    # 3. Bloco de Profissionais logo abaixo da tabela
+    p_espaco_rodape = doc.add_paragraph()
+    p_espaco_rodape.paragraph_format.space_before = Pt(6)
+    p_espaco_rodape.paragraph_format.space_after = Pt(2)
+
     p_prof_titulo = doc.add_paragraph()
-    p_prof_titulo.paragraph_format.space_before = Pt(4)
+    p_prof_titulo.paragraph_format.space_before = Pt(2)
     p_prof_titulo.paragraph_format.space_after = Pt(2)
     p_prof_titulo.paragraph_format.line_spacing = 1.15
     run_titulo = p_prof_titulo.add_run("PROFISSIONAIS")
@@ -353,66 +407,4 @@ with aba_criar:
 
             col_esp, col_sel = st.columns([2, 5])
             with col_esp:
-                st.markdown(f"**{espec}**")
-            with col_sel:
-                escolha = st.selectbox(
-                    f"Profissional de {espec}",
-                    options=opcoes_select,
-                    key=f"prof_sel_{unidade}_{espec}",
-                    label_visibility="collapsed"
-                )
-
-                if escolha == "Outro (Digitar manualmente)":
-                    nome_manual = st.text_input(
-                        f"Digite o nome e conselho ({espec})",
-                        placeholder="Ex: Nome Completo - CREFITO 000000-F",
-                        key=f"prof_manual_{espec}",
-                        label_visibility="collapsed"
-                    )
-                    mapa_profissionais_selecionados[espec] = nome_manual
-                elif escolha != "Selecione o profissional...":
-                    mapa_profissionais_selecionados[espec] = escolha
-                else:
-                    mapa_profissionais_selecionados[espec] = ""
-
-    st.divider()
-
-    # Validação e Geração do DOCX
-    if st.button("Gerar Grade Padronizada (.docx)", type="primary"):
-        if not paciente.strip():
-            st.error("⚠️ Por favor, preencha o **Nome do Paciente** antes de gerar o arquivo.")
-        elif not especialidades_na_grade:
-            st.error("⚠️ A grade está vazia. Selecione pelo menos um horário de atendimento na tabela.")
-        else:
-            faltando_prof = [e for e in especialidades_na_grade if not mapa_profissionais_selecionados.get(e, "").strip()]
-            if faltando_prof:
-                st.warning(f"Atenção: As seguintes especialidades estão sem profissional selecionado: **{', '.join(faltando_prof)}**. O arquivo será gerado mesmo assim.")
-
-            buffer_docx = gerar_docx_padrao(
-                paciente=paciente,
-                carteirinha=carteirinha,
-                cpf=cpf,
-                nascimento=nascimento,
-                unidade=unidade,
-                df_grade=df_grade_editado,
-                mapa_profissionais=mapa_profissionais_selecionados
-            )
-
-            nome_arquivo_limpo = re.sub(r'[\\/*?:_\|\[\]]', '', paciente).strip().upper()
-            st.session_state["docx_pronto"] = {
-                "data": buffer_docx.getvalue(),
-                "file_name": f"Grade de Faturamento {nome_arquivo_limpo}.docx"
-            }
-
-    if "docx_pronto" in st.session_state:
-        st.success("✅ Grade padronizada gerada com sucesso! Ela já está pronta para ser usada no Gerador de Listas de Presença.")
-        st.download_button(
-            label="⬇️ Baixar Grade Padronizada (.docx)",
-            data=st.session_state["docx_pronto"]["data"],
-            file_name=st.session_state["docx_pronto"]["file_name"],
-            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            type="primary"
-        )
-
-with aba_converter:
-    st.info("Aqui vamos plugar o leitor para converter os arquivos fora do padrão direto para a aba ao lado.")
+                st.markdown(f"**
