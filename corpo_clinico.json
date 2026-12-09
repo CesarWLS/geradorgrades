@@ -1,0 +1,395 @@
+{
+  "Barra": {
+    "Fisioterapia": [
+      "Aline Barana Souza Lima Pereira - CREFITO 66547-F",
+      "Brennda Das Dores de Souza - CREFITO 430913-F",
+      "Caroline Monteiro Rodrigues - CREFITO 385602-F",
+      "Larissa da Silva - CREFITO 336920-F",
+      "Lucilia Gomes Machado - CREFITO 303287-F",
+      "Paula Yukari Otaguiri - CREFITO 347915-F"
+    ],
+    "Psicomotricidade": [
+      "Aline Barana Souza Lima Pereira - CREFITO 66547-F",
+      "Brennda Das Dores de Souza - CREFITO 430913-F",
+      "Caroline Monteiro Rodrigues - CREFITO 385602-F",
+      "Larissa da Silva - CREFITO 336920-F",
+      "Paula Yukari Otaguiri - CREFITO 347915-F"
+    ],
+    "Fonoaudiologia": [
+      "Ana Claudia Marques Kappel - CRFª 16213",
+      "Beatriz de Souza Silva - CRFA 1-16636",
+      "Erika Garrido dos Santos - CRFª 16666",
+      "Larissa Correa Batista Guimaraes - CRFA 1-14660",
+      "Luiza Fonseca Pinto - CRFA 1-15985",
+      "Mayara Monteiro Ezedin De Oliveira Sampaio - CRFA 18204",
+      "Tatiana Pereira Jorgensen - CRFA 09/776",
+      "Vanisa Cristina Dos Santos Silvestre - CRFA 1-14426"
+    ],
+    "Musicoterapia": [
+      "Carolayne Silva do Nascimento - ABMT 1-230481",
+      "Clara Balbina Carlos de Oliveira Duarte - AMT 402/1"
+    ],
+    "Nutrição": [
+      "Cristiane Fundão de Souza Castro - CRN 4-19102284",
+      "Thayllan Cambraia De Freitas - CRN 25100324"
+    ],
+    "Psicologia": [
+      "Ana Beatriz Soeiro Leopoldo - CRP 05/71832",
+      "Ana Clara Xavier Ribeiro Pinto Lemos - CRP 05/81558",
+      "Ana Lidia Lima - CRP 05/75933",
+      "Caroline Bloise - CRP 05/69886",
+      "Catarina Campos Macêdo Florentino - CRP 05/70781",
+      "Flavia Thamires Marques de Lima - CRP 17/9241",
+      "Gabriela da Cunha Lira Moutta - CRP 05/67973",
+      "Iris Carris Salaroli - CRP 05/81075",
+      "Jessica Giovana da Silva Costa - CRP 05/79764",
+      "Kelly Dos Santos Rocha - CRP 05/69975",
+      "Luana Teixeira Ramos - CRP 05/70271",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Maria Manuella Oliveira da Fonseca - CRP 05/88103",
+      "Marilise Nacif Segala de Menezes - CRP 05/79654",
+      "Millena Cristina Miranda Lima - CRP 05/74253",
+      "Monica Martins - CRP 05/66623",
+      "Thaiza Ribeiro - CRP 05/61859",
+      "Vitória Paulina Santos de Freitas - CRP 05/85275"
+    ],
+    "Psicologia ABA": [
+      "Ana Beatriz Soeiro Leopoldo - CRP 05/71832",
+      "Ana Clara Xavier Ribeiro Pinto Lemos - CRP 05/81558",
+      "Ana Lidia Lima - CRP 05/75933",
+      "Caroline Bloise - CRP 05/69886",
+      "Catarina Campos Macêdo Florentino - CRP 05/70781",
+      "Flavia Thamires Marques de Lima - CRP 17/9241",
+      "Gabriela da Cunha Lira Moutta - CRP 05/67973",
+      "Iris Carris Salaroli - CRP 05/81075",
+      "Jessica Giovana da Silva Costa - CRP 05/79764",
+      "Kelly Dos Santos Rocha - CRP 05/69975",
+      "Luana Teixeira Ramos - CRP 05/70271",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Maria Manuella Oliveira da Fonseca - CRP 05/88103",
+      "Marilise Nacif Segala de Menezes - CRP 05/79654",
+      "Millena Cristina Miranda Lima - CRP 05/74253",
+      "Monica Martins - CRP 05/66623",
+      "Thaiza Ribeiro - CRP 05/61859",
+      "Vitória Paulina Santos de Freitas - CRP 05/85275"
+    ],
+    "Psicopedagogia": [
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Amanda Gonçalves de Souza Viana - CBO 239425",
+      "Andreza de Sousa dos Santos - CBO 239425",
+      "Juliana da Silva Alvarenga Antunes de Melo - CBO 2394-25",
+      "Kivia Maria Macedo Florentino - CBO 2394-25",
+      "Natália Marujo De Azevedo - CBO 2394-25"
+    ],
+    "Terapia Ocupacional": [
+      "Ana Cristina Dias da Silva - CREFITO 24689-TO",
+      "Beatriz da Silva - CREFITO 0227-45",
+      "Isabella Regina de Souza Amaro - CREFITO 020649-TO",
+      "Jade Molina Siqueira - CREFITO 027358-TO",
+      "Letícia Martins Vieira Silva Brites - CREFITO 019513-TO",
+      "Lívia Martins Garbuio - CREFITO 027082-TO",
+      "Patrícia Vitória Mattos Costa - CREFITO 024628"
+    ]
+  },
+  "Bangu": {
+    "Fisioterapia": [
+      "Fernanda Aparecida de Souza Pereira - CREFITO 367227-F",
+      "Liliane Martins de Souza - CREFITO 156339-f",
+      "Viviane Andrade dos Santos - CREFITO 73975-F",
+      "Wallace Alessandro Vieira - CREFITO 306893-F"
+    ],
+    "Psicomotricidade": [
+      "Fernanda Aparecida de Souza Pereira - CREFITO 367227-F",
+      "Liliane Martins de Souza - CREFITO 156339-f",
+      "Viviane Andrade dos Santos - CREFITO 73975-F",
+      "Wallace Alessandro Vieira - CREFITO 306893-F"
+    ],
+    "Fonoaudiologia": [
+      "Carina da Silva Moreira - CRFa 15056",
+      "Leticia Nascimento Leite - CRFa 1-16442",
+      "Marcelle Andressa da Silva Dorcelino - CRFa 17214",
+      "Rayanne Esteves Costa - CRFa 17007",
+      "Germana Santos Da Silva - CRFª 18305"
+    ],
+    "Musicoterapia": [
+      "Andreia Martins Viana Lauck - CBO 226305",
+      "Leonardo Barros de Oliveira - ABMT 796-RJ"
+    ],
+    "Nutrição": [
+      "Bárbara Karolliny Pereira Rosa - CRN 18100333"
+    ],
+    "Psicologia": [
+      "Andréia Cristina Pereira Ribeiro de Oliveira - CRP 05/35815",
+      "Dyeniffer de Amorim Bueno Wanderley - CRP 05/88110",
+      "Luana Teixeira Ramos - CRP 05/70271",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Maria Manuella Oliveira da Fonseca - CRP 05/88103",
+      "Marta da Silva Menezes - CRP 05/73820",
+      "Monica Martins - CRP 05/66623",
+      "Victor Luiz Alves Cardoso - CRP 05/61508"
+    ],
+    "Psicologia ABA": [
+      "Andréia Cristina Pereira Ribeiro de Oliveira - CRP 05/35815",
+      "Dyeniffer de Amorim Bueno Wanderley - CRP 05/88110",
+      "Luana Teixeira Ramos - CRP 05/70271",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Maria Manuella Oliveira da Fonseca - CRP 05/88103",
+      "Marta da Silva Menezes - CRP 05/73820",
+      "Monica Martins - CRP 05/66623",
+      "Victor Luiz Alves Cardoso - CRP 05/61508"
+    ],
+    "Psicopedagogia": [
+      "Débora Anastácia Pires Porto Jensen - CBO 2394-25",
+      "Rafaella Pimentel Silva - CBO 2394-25",
+      "Thaís da Silva Jorge - CBO 2394-25"
+    ],
+    "Terapia Ocupacional": [
+      "Davi José Barreto Vasconcelos de Paiva - CREFITO 023054-TO",
+      "Milena Rocha dos Santos - CREFITO 023660-TO",
+      "Pamela dos Anjos Estevão - CREFITO 018945-TO",
+      "Thalyne de Sá da Silva - CREFITO 023872-TO",
+      "Beatriz Vieira da Silva - CREFITO 028157-TO"
+    ]
+  },
+  "Campo Grande": {
+    "Fisioterapia": [
+      "Gláucia Cotta Inacio da Silva - CREFITO 144166-F",
+      "Liliane Martins de Souza - CREFITO 156339-F",
+      "Tayná Pereira Cravo Souza - CREFITO 404142-F",
+      "Thiago Absalão Silva - CREFITO 144189 - F",
+      "Valeria Rodrigues da Cruz - CREFITO 199526-F",
+      "Viviane Andrade dos Santos - CREFITO 73975-F"
+    ],
+    "Psicomotricidade": [
+      "Gláucia Cotta Inacio da Silva - CREFITO 144166-F",
+      "Liliane Martins de Souza - CREFITO 156339-F",
+      "Tayná Pereira Cravo Souza - CREFITO 404142-F",
+      "Thiago Absalão Silva - CREFITO 144189 - F",
+      "Valeria Rodrigues da Cruz - CREFITO 199526-F",
+      "Viviane Andrade dos Santos - CREFITO 73975-F"
+    ],
+    "Fonoaudiologia": [
+      "Amanda Priscila Pereira Trindade Caetano - CRFA 11082",
+      "Cláudia Ribeiro de Oliveira - CRFA 17890",
+      "Germana Santos Da Silva - CRFA 18305",
+      "Larissa Estevam Reis - CRFA 15996",
+      "Leticia Cristine da Silva Ferraz - CRFA 18027",
+      "Leticia Nascimento Leite - CRFA 1-16442",
+      "Raquel Francisco Gregorio - CRFA 18199",
+      "Stephanie Amado Diogo Nogueira - CRFA 16525",
+      "Thays Cherem Peixoto - CRFA 15180"
+    ],
+    "Musicoterapia": [
+      "Andreia Martins Viana Lauck - CBO 226305"
+    ],
+    "Nutrição": [
+      "Mayara Ribeiro Melo - CRN 17100120"
+    ],
+    "Psicologia": [
+      "Caroline Bloise - CRP 05/69886",
+      "Catarine Pereira Generoso - CRP 05/79047",
+      "Dyeniffer de Amorim Bueno Wanderley -CRP 05/88110",
+      "Gabriela da Cunha Lira Moutta - CRP 05/67973",
+      "Gleicy Bruna de Moura Raimundo - CRP 05/78404",
+      "Jessica Giovana da Silva Costa - CRP 05/79764",
+      "Marta da Silva Menezes - CRP 05/73820",
+      "Monica Martins - CRP 05/66623",
+      "Rayane Arcanjo Da Camara - CRP 05/83717",
+      "Victor Luiz Alves Cardoso - CRP 05/61508"
+    ],
+    "Psicologia ABA": [
+      "Caroline Bloise - CRP 05/69886",
+      "Catarine Pereira Generoso - CRP 05/79047",
+      "Dyeniffer de Amorim Bueno Wanderley -CRP 05/88110",
+      "Gabriela da Cunha Lira Moutta - CRP 05/67973",
+      "Gleicy Bruna de Moura Raimundo - CRP 05/78404",
+      "Jessica Giovana da Silva Costa - CRP 05/79764",
+      "Marta da Silva Menezes - CRP 05/73820",
+      "Monica Martins - CRP 05/66623",
+      "Rayane Arcanjo Da Camara - CRP 05/83717",
+      "Victor Luiz Alves Cardoso - CRP 05/61508"
+    ],
+    "Psicopedagogia": [
+      "Gleicy Bruna de Moura Raimundo - CRP 05/78404",
+      "Eloá de Mattos do Bomfim - CBO 2394-25",
+      "Tainara Cristina Amaral Portugal - CBO 2394-25",
+      "Thaiana Jacques Lima Martins - CBO 2394-25",
+      "Thaís da Silva Jorge - CBO 2394-25",
+      "Thaís de Freitas Vieira Pereira - CBO 2394-25"
+    ],
+    "Terapia Ocupacional": [
+      "Andressa Raphaelle Paz Ferreira da Silva - CREFITO 024634-TO",
+      "Beatriz da Silva - CREFITO 0227-45",
+      "Carla Gabriela Corrêa da Silva - CREFITO 020988-TO",
+      "Clara de Jesus Lima - CREFITO 024728-TO",
+      "Lívia Haua Novaes - CREFITO 018854-TO",
+      "Michelle Brandt Galvão - CREFITO 7924/TO",
+      "Tania Regina Lemos Santos - CREFITO 8152-TO",
+      "Thalyne de Sá da Silva - CREFITO 023872-TO"
+    ]
+  },
+  "Caxias": {
+    "Fisioterapia": [
+      "Larissa Costa Ferreira Arão - CREFITO 376533-F",
+      "Tamara De Souza - CREFITO 262777-F"
+    ],
+    "Psicomotricidade": [
+      "Larissa Costa Ferreira Arão - CREFITO 376533-F",
+      "Tamara De Souza - CREFITO 262777-F"
+    ],
+    "Fonoaudiologia": [
+      "Renato Alves dos Santos Barbosa - CRFA 16021",
+      "Thais de Assis Pinho Leão - CRFA 15874"
+    ],
+    "Musicoterapia": [
+      "Ianca Aparecida Gonçalves Izidório - ABMT 213-RJ"
+    ],
+    "Nutrição": [
+      "Letícia Vitória Ramos Da Costa - CRN - 26100201"
+    ],
+    "Psicologia": [
+      "Sabrina Do Sacramento Bomfim - CRP 70945",
+      "Victor Luiz Alves Cardoso - CRP 05/61508",
+      "Yasmin Iglesias - CRP 05/78722"
+    ],
+    "Psicologia ABA": [
+      "Sabrina Do Sacramento Bomfim - CRP 70945",
+      "Victor Luiz Alves Cardoso - CRP 05/61508",
+      "Yasmin Iglesias - CRP 05/78722"
+    ],
+    "Psicopedagogia": [
+      "Gabriela de Oliveira Egidio do Nascimento - CBO 2394-25"
+    ],
+    "Terapia Ocupacional": [
+      "Ana Cristina Dias da Silva - CREFITO 24689-TO",
+      "Maria Clara Nunes de Paiva - CREFITO 025174-TO"
+    ]
+  },
+  "Recreio": {
+    "Fisioterapia": [
+      "Paula Yukari Otaguiri - CREFITO 347915-F",
+      "Valeria Rodrigues da Cruz - CREFITO 199526-F"
+    ],
+    "Psicomotricidade": [
+      "Paula Yukari Otaguiri - CREFITO 347915-F",
+      "Silvana Cristina Gualberto - PSICOMOTRICIDADE 065983-G/RJ",
+      "Valeria Rodrigues da Cruz - CREFITO 199526-F"
+    ],
+    "Fonoaudiologia": [
+      "Amanda Priscila Pereira Trindade Caetano - CRFA 11082",
+      "Carla Augusto Correa da Rocha - CRFA 1-12390",
+      "Deise Catarine Silva Correia - CRFA 1-13483",
+      "EDUARDA RAYMUNDO RAMOS - CRFA 1-16885",
+      "Júlia Santos e Silva - CRFA 15434",
+      "Larissa Correa Batista Guimaraes - CRFA 1-14660",
+      "Luciana Coutinho Brandão - CRFA 1-12397",
+      "MARCELLE MUNIZ DA SILVA - CRFA 1-14863",
+      "Vanisa Cristina Dos Santos Silvestre - CRFA 1-14426"
+    ],
+    "Musicoterapia": [
+      "Charles Miranda - ABMT 451-RJ",
+      "Eduardo do Nascimento Gouvea - CBO 2263-05"
+    ],
+    "Nutrição": [
+      "Bárbara Karolliny Pereira Rosa - CRN 18100333",
+      "Cristiane Fundão de Souza Castro - CRN 4-19102284"
+    ],
+    "Psicologia": [
+      "Ana Lidia Lima - CRP 05/75933",
+      "Beatrice Nicolle Gomes Brum Moreira - CRP 05/82072",
+      "Caroline Bloise - CRP 05/69886",
+      "Catarina Campos Macêdo Florentino - CRP 05/70781",
+      "Gleicy Bruna de Moura Raimundo - CRP 05/78404",
+      "Iris Carris Salaroli - CRP 05/81075",
+      "Kelly Dos Santos Rocha - CRP 05/69975",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Maria Manuella Oliveira da Fonseca - CRP 05/88103",
+      "Marilise Nacif Segala de Menezes - CRP 05/79654",
+      "Monica Martins - CRP 05/66623",
+      "Vitória Paulina Santos de Freitas - CRP 05/85275"
+    ],
+    "Psicologia ABA": [
+      "Ana Lidia Lima - CRP 05/75933",
+      "Beatrice Nicolle Gomes Brum Moreira - CRP 05/82072",
+      "Caroline Bloise - CRP 05/69886",
+      "Catarina Campos Macêdo Florentino - CRP 05/70781",
+      "Gleicy Bruna de Moura Raimundo - CRP 05/78404",
+      "Iris Carris Salaroli - CRP 05/81075",
+      "Kelly Dos Santos Rocha - CRP 05/69975",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Maria Manuella Oliveira da Fonseca - CRP 05/88103",
+      "Marilise Nacif Segala de Menezes - CRP 05/79654",
+      "Monica Martins - CRP 05/66623",
+      "Vitória Paulina Santos de Freitas - CRP 05/85275"
+    ],
+    "Psicopedagogia": [
+      "Gleicy Bruna de Moura Raimundo - CRP 05/78404",
+      "Marcella Brunoro Caldas Garcia - CRP 05/57647",
+      "Amanda Gonçalves de Souza Viana - CBO 239425",
+      "Juliana da Silva Alvarenga Antunes de Melo - CBO 2394-25",
+      "Natália Marujo De Azevedo - CBO 2394-25",
+      "Thaís da Silva Jorge - CBO 2394-25",
+      "Thaís de Freitas Vieira Pereira - CBO 2394-25"
+    ],
+    "Terapia Ocupacional": [
+      "ANA VICTORIA FIGUEIREDO ARAUJO - CREFITO 021094- TO",
+      "Beatriz da Silva - CREFITO 0227-45",
+      "FABIANA CAMINHA SANTOS - CREFITO 015423",
+      "Lívia Martins Garbuio - CREFITO 027082-TO",
+      "Thaiane Maria Dos Santos - CREFITO 023683-TO",
+      "Thalyne de Sá da Silva - CREFITO 023872-TO"
+    ]
+  },
+  "Santa Cruz": {
+    "Fisioterapia": [
+      "Fernanda Aparecida de Souza Pereira - CREFITO 367227-F",
+      "Gláucia Cotta Inacio da Silva - CREFITO 144166-F"
+    ],
+    "Psicomotricidade": [
+      "Fernanda Aparecida de Souza Pereira - CREFITO 367227-F",
+      "Gláucia Cotta Inacio da Silva - CREFITO 144166-F"
+    ],
+    "Fonoaudiologia": [
+      "Ana Carolina Faria Guimarães - CRFA 17772",
+      "Isis Frez de Carvalho Vieira - CRFA 15302",
+      "Leticia Cristine da Silva Ferraz - CRFA 18027",
+      "Mateus Lucas Gontijo Marques - CRFA 16581",
+      "Thays Cherem Peixoto - CRFA 15180"
+    ],
+    "Musicoterapia": [
+      "Leandro Malaquias de Souza - ABMT 402-RJ",
+      "Luana Karen dos Santos Barbosa Xavier - ABMT 999-RJ"
+    ],
+    "Nutrição": [
+      "Thayllan Cambraia De Freitas - CRN 25100324"
+    ],
+    "Psicologia": [
+      "Andréia Cristina Pereira Ribeiro de Oliveira - CRP 05/35815",
+      "Caroline Bloise - CRP 05/69886",
+      "Catarine Pereira Generoso - CRP 05/79047",
+      "Monica Martins - CRP 05/66623",
+      "Rayane Arcanjo Da Camara - CRP 05/83717",
+      "Tatiana Ribeiro Melo Pereira - CRP 05/67514",
+      "Victor Luiz Alves Cardoso - CRP 05/61508"
+    ],
+    "Psicologia ABA": [
+      "Andréia Cristina Pereira Ribeiro de Oliveira - CRP 05/35815",
+      "Caroline Bloise - CRP 05/69886",
+      "Catarine Pereira Generoso - CRP 05/79047",
+      "Monica Martins - CRP 05/66623",
+      "Rayane Arcanjo Da Camara - CRP 05/83717",
+      "Tatiana Ribeiro Melo Pereira - CRP 05/67514",
+      "Victor Luiz Alves Cardoso - CRP 05/61508"
+    ],
+    "Psicopedagogia": [
+      "Tainara Cristina Amaral Portugal - CBO 2394-25",
+      "Thaiana Jacques Lima Martins - CBO 2394-25"
+    ],
+    "Terapia Ocupacional": [
+      "Beatriz Vieira da Silva - CREFITO 028157-TO",
+      "Caroline Rodrigues Mascarenhas - CREFITO 023661-TO",
+      "Clara de Jesus Lima - CREFITO 024728-TO",
+      "Michelle Brandt Galvão - CREFITO 7924/TO"
+    ]
+  }
+}
