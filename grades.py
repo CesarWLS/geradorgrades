@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import time
 
 # ==========================================
 # CONFIGURAÇÕES E CONSTANTES
@@ -209,7 +210,7 @@ def extrair_conteudo_arquivo(uploaded_file):
     return ""
 
 def traduzir_grade_com_gemini(api_key, conteudo_texto, arquivo_pdf_bytes, unidade_alvo, corpo_clinico_unidade):
-    """Chama a API do Gemini para estruturar qualquer formato de grade no JSON padrão."""
+    """Chama a API do Gemini com fallback automático entre modelos caso ocorra erro 503/429."""
     client = genai.Client(api_key=api_key.strip())
 
     prompt_sistema = f"""
@@ -269,16 +270,37 @@ Retorne APENAS um objeto JSON válido com a seguinte estrutura:
     if conteudo_texto:
         contents.append(f"CONTEÚDO DO DOCUMENTO:\n{conteudo_texto}")
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=contents,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.1
-        )
-    )
+    modelos_fallback = [
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash-lite"
+    ]
 
-    return json.loads(response.text)
+    ultimo_erro = None
+    for modelo in modelos_fallback:
+        for tentativa in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=modelo,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.1
+                    )
+                )
+                return json.loads(response.text)
+            except Exception as e:
+                ultimo_erro = e
+                erro_str = str(e)
+                if "503" in erro_str or "429" in erro_str or "UNAVAILABLE" in erro_str:
+                    time.sleep(2)
+                    continue
+                elif "404" in erro_str or "NOT_FOUND" in erro_str:
+                    break
+                else:
+                    raise e
+
+    raise ultimo_erro
 
 def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, corpo_clinico_dict):
     """Preenche o st.session_state da Aba 1 com os dados traduzidos pela IA."""
