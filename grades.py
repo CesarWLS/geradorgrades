@@ -269,8 +269,8 @@ Retorne APENAS um objeto JSON válido com a seguinte estrutura:
     if conteudo_texto:
         contents.append(f"CONTEÚDO DO DOCUMENTO:\n{conteudo_texto}")
 
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
+   response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
         contents=contents,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
