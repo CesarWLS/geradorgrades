@@ -107,7 +107,6 @@ def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, espe
 
     dados_unidade = corpo_clinico_dict.get(unidade_selecionada)
     if not dados_unidade:
-        # Tenta correspondência parcial (ex: "Barra da Tijuca" -> "Barra")
         for chave_unidade, valor in corpo_clinico_dict.items():
             if chave_unidade.lower() in unidade_selecionada.lower() or unidade_selecionada.lower() in chave_unidade.lower():
                 dados_unidade = valor
@@ -118,7 +117,7 @@ def buscar_profissionais_filtrados(corpo_clinico_dict, unidade_selecionada, espe
 
     return dados_unidade.get(especialidade, [])
 
-def gerar_docx_padrao(paciente, carteirinha, unidade, turno, df_grade, mapa_profissionais):
+def gerar_docx_padrao(paciente, carteirinha, cpf, nascimento, unidade, df_grade, mapa_profissionais):
     """
     Gera o arquivo .docx seguindo exatamente o contrato de leitura do Gerador de Listas de Presença.
     """
@@ -137,14 +136,19 @@ def gerar_docx_padrao(paciente, carteirinha, unidade, turno, df_grade, mapa_prof
     p_cart.add_run("Carteirinha: ").bold = True
     p_cart.add_run(carteirinha.strip())
 
+    if cpf.strip():
+        p_cpf = doc.add_paragraph()
+        p_cpf.add_run("CPF: ").bold = True
+        p_cpf.add_run(cpf.strip())
+
+    if nascimento.strip():
+        p_nasc = doc.add_paragraph()
+        p_nasc.add_run("Nascimento: ").bold = True
+        p_nasc.add_run(nascimento.strip())
+
     p_unid = doc.add_paragraph()
     p_unid.add_run("Unidade: ").bold = True
     p_unid.add_run(unidade.strip())
-
-    if turno.strip():
-        p_turno = doc.add_paragraph()
-        p_turno.add_run("Turno: ").bold = True
-        p_turno.add_run(turno.strip())
 
     # 2. Tabela de Horários (6 colunas: Horário | Segunda | Terça | Quarta | Quinta | Sexta)
     colunas = ["Horário"] + DIAS_SEMANA
@@ -190,8 +194,10 @@ if "paciente" not in st.session_state:
     st.session_state["paciente"] = ""
 if "carteirinha" not in st.session_state:
     st.session_state["carteirinha"] = ""
-if "turno" not in st.session_state:
-    st.session_state["turno"] = "Tarde"
+if "cpf" not in st.session_state:
+    st.session_state["cpf"] = ""
+if "nascimento" not in st.session_state:
+    st.session_state["nascimento"] = ""
 if "df_grade" not in st.session_state:
     st.session_state["df_grade"] = criar_df_grade_vazia()
 
@@ -215,21 +221,24 @@ with aba_criar:
         if st.button("🗑️ Limpar Formulário", use_container_width=True):
             st.session_state["paciente"] = ""
             st.session_state["carteirinha"] = ""
-            st.session_state["turno"] = "Tarde"
+            st.session_state["cpf"] = ""
+            st.session_state["nascimento"] = ""
             st.session_state["df_grade"] = criar_df_grade_vazia()
             st.session_state.pop("docx_pronto", None)
-            # Limpa seleções de profissionais
             for k in list(st.session_state.keys()):
                 if k.startswith("prof_sel_") or k.startswith("prof_manual_"):
                     st.session_state.pop(k, None)
             st.rerun()
 
     st.subheader("1. Dados do Paciente")
-    c1, c2, c3, c4 = st.columns([4, 3, 2, 2])
+    c1, c2 = st.columns([3, 2])
     paciente = c1.text_input("Nome Completo do Paciente *", key="paciente", placeholder="Ex: Valentina Coutinho de Lima Franco")
     carteirinha = c2.text_input("Número da Carteirinha *", key="carteirinha", placeholder="Ex: 05170972202300009")
-    unidade = c3.selectbox("Unidade *", options=unidades_disponiveis, index=0)
-    turno = c4.selectbox("Turno", options=["Manhã", "Tarde", "Integral", "Noite"], key="turno")
+
+    c3, c4, c5 = st.columns([2, 2, 2])
+    cpf = c3.text_input("CPF (opcional)", key="cpf", placeholder="Ex: 000.000.000-00")
+    nascimento = c4.text_input("Data de Nascimento (opcional)", key="nascimento", placeholder="Ex: 15/05/2018")
+    unidade = c5.selectbox("Unidade *", options=unidades_disponiveis, index=0)
 
     st.divider()
     st.subheader("2. Grade de Horários Semanais")
@@ -308,8 +317,9 @@ with aba_criar:
             buffer_docx = gerar_docx_padrao(
                 paciente=paciente,
                 carteirinha=carteirinha,
+                cpf=cpf,
+                nascimento=nascimento,
                 unidade=unidade,
-                turno=turno,
                 df_grade=df_grade_editado,
                 mapa_profissionais=mapa_profissionais_selecionados
             )
