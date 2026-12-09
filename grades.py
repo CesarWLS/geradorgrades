@@ -237,7 +237,7 @@ with aba_criar:
 
     c3, c4, c5 = st.columns([2, 2, 2])
     cpf = c3.text_input("CPF", key="cpf", placeholder="Ex: 000.000.000-00")
-    nascimento = c4.text_input("Data de Nascimento", key="nascimento", placeholder="Ex: 15/05/2018")
+    nascimento = c4.text_input("Data de Nascimento (Opcional)", key="nascimento", placeholder="Ex: 15/05/2018")
     unidade = c5.selectbox("Unidade *", options=unidades_disponiveis, index=0)
 
     st.divider()
