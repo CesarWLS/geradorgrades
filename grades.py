@@ -210,7 +210,7 @@ def extrair_conteudo_arquivo(uploaded_file):
 
 def traduzir_grade_com_gemini(api_key, conteudo_texto, arquivo_pdf_bytes, unidade_alvo, corpo_clinico_unidade):
     """Chama a API do Gemini para estruturar qualquer formato de grade no JSON padrão."""
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key.strip())
 
     prompt_sistema = f"""
 Você é um assistente especialista em padronização de grades de terapia de uma clínica multidisciplinar.
@@ -269,7 +269,7 @@ Retorne APENAS um objeto JSON válido com a seguinte estrutura:
     if conteudo_texto:
         contents.append(f"CONTEÚDO DO DOCUMENTO:\n{conteudo_texto}")
 
-   response = client.models.generate_content(
+    response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=contents,
         config=types.GenerateContentConfig(
@@ -289,12 +289,10 @@ def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, co
     st.session_state["unidade_selecionada"] = unidade_selecionada
     st.session_state.pop("docx_pronto", None)
 
-    # Limpa seleções antigas de profissionais
     for k in list(st.session_state.keys()):
         if k.startswith("prof_sel_") or k.startswith("prof_manual_"):
             st.session_state.pop(k, None)
 
-    # Monta a tabela mesclando com HORARIOS_PADRAO
     mapa_horarios = {h: {d: "" for d in DIAS_SEMANA} for h in HORARIOS_PADRAO}
     for linha in resultado_json.get("grade", []):
         h = linha.get("Horário", "").strip()
@@ -307,7 +305,6 @@ def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, co
             if val:
                 mapa_horarios[h][dia] = val
 
-    # Ordena os horários cronologicamente
     def chave_ordem_horario(h_str):
         m = re.search(r'(\d{1,2}):(\d{2})', h_str)
         return (int(m.group(1)), int(m.group(2))) if m else (99, 99)
@@ -320,7 +317,6 @@ def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, co
 
     st.session_state["df_grade"] = pd.DataFrame(linhas_df)
 
-    # Pré-seleciona os profissionais nos widgets da Aba 1
     profs_extraidos = resultado_json.get("profissionais", {})
     for espec, nome_prof in profs_extraidos.items():
         if not nome_prof or not nome_prof.strip():
@@ -332,7 +328,6 @@ def aplicar_resultado_traducao_no_estado(resultado_json, unidade_selecionada, co
         if nome_prof in lista_oficial:
             st.session_state[chave_select] = nome_prof
         else:
-            # Tenta match parcial caso a IA tenha trazido quase idêntico
             match_encontrado = None
             for item_oficial in lista_oficial:
                 if nome_prof.lower() in item_oficial.lower() or item_oficial.lower() in nome_prof.lower():
