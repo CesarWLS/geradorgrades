@@ -551,7 +551,7 @@ with aba_criar:
 
     st.subheader("1. Dados do Paciente")
     c1, c2 = st.columns([3, 2])
-    paciente = c1.text_input("Nome Completo do Paciente *", key="paciente", placeholder="Ex: Valentina Coutinho de Lima Franco")
+    paciente = c1.text_input("Nome Completo do Paciente *", key="paciente", placeholder="Ex: Fulano Ficticio da Silva")
     carteirinha = c2.text_input("Número da Carteirinha *", key="carteirinha", placeholder="Ex: 05170972202300009")
 
     c3, c4, c5 = st.columns([2, 2, 2])
@@ -691,7 +691,7 @@ with aba_converter:
         )
     with col_txt:
         texto_colado = st.text_area(
-            "Opção B: Ou cole o texto da grade (ex: mensagem do WhatsApp)",
+            "Opção B: Ou cole o texto da grade (ex: "SEGUNDA TO 14H VICTOR" e etc)",
             height=150,
             placeholder="Cole aqui o texto com horários, terapias e nomes dos profissionais..."
         )
