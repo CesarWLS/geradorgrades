@@ -733,4 +733,9 @@ with aba_converter:
                     st.rerun()
 
                 except Exception as e:
-                    st.error(f"Erro ao traduzir a grade: {e}")
+                    except Exception as e:
+                    erro_str = str(e)
+                    if "503" in erro_str or "UNAVAILABLE" in erro_str or "429" in erro_str:
+                        st.warning("⏳ **O serviço de inteligência artificial está temporariamente ocupado no momento.** Não há nenhum problema com o seu arquivo — aguarde alguns segundinhos e clique em **'✨ Traduzir e Carregar na Aba de Edição'** novamente.")
+                    else:
+                        st.error(f"Erro ao traduzir a grade: {e}")
